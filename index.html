@@ -144,7 +144,7 @@ input[type=range]{width:100%;accent-color:#3d8bff}
 <div id="win"><div><div class="pi" id="we"></div><h2 id="wt"></h2><p class="note" id="wd"></p><button id="wb">Закрити</button></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const tg=window.Telegram&&Telegram.WebApp;alert('Telegram: '+!!tg+' | initData: '+(tg?.initData?.length||0));try{tg&&(tg.ready(),tg.expand())}catch(e){}
+const tg=window.Telegram&&Telegram.WebApp;try{tg&&(tg.ready(),tg.expand())}catch(e){}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],rnd=Math.random;
 const sv=(b)=>`<svg viewBox="0 0 64 64">${b}</svg>`;
 const ICO={
