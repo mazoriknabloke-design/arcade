@@ -201,7 +201,6 @@ if(k==='dice')return `<div class="rowc"><button class="chip on" data-opt="direct
 if(k==='plinko')return `<div class="rowc">${['low','mid','high'].map((v,i)=>`<button class="chip ${v==='mid'?'on':''}" data-opt="risk" data-v="${v}">${['Низкий','Средний','Высокий'][i]}</button>`).join('')}</div>`;
 if(k==='mines')return `<div class="rowc">${[1,3,5,10].map(v=>`<button class="chip ${v===3?'on':''}" data-opt="mines" data-v="${v}">${v} мин</button>`).join('')}</div>`;
 if(k==='tower')return `<div class="rowc"><button class="chip on" data-opt="difficulty" data-v="easy">Легко</button><button class="chip" data-opt="difficulty" data-v="hard">Сложно</button></div>`;
-if(k==='rocket')return `<div class="rowc">${[1.2,1.5,2,3,5,10].map(v=>`<button class="chip ${v===2?'on':''}" data-opt="target" data-v="${v}">×${v}</button>`).join('')}</div>`;
 return ''}
 function gameTitle(k){return GAMES.find(g=>g[0]===k)?.[2]||'Игра'}
 function openGame(k) {
@@ -212,7 +211,7 @@ function openGame(k) {
         plinko: {risk: 'mid'},
         mines: {mines: 3},
         tower: {difficulty: 'easy'},
-        rocket: {target: 2}
+        
     };
 
     cur = {
@@ -244,9 +243,343 @@ function openGame(k) {
 
     $('#gv').classList.add('on');
 }
+
+
+function stopGamePoll() {
+    if (gamePoll) {
+        clearInterval(gamePoll);
+        gamePoll = null;
+    }
+}
+
+function renderSession(d) {
+    const game = d.game;
+    const active = d.status === 'active';
+    const opened = new Set(d.opened || []);
+    let content = '';
+
+    if (game === 'mine' || game === 'mines') {
+        content = `
+            <p class="note">Открывай клетки и ищи безопасные кристаллы 💎</p>
+            <div class="mgrid">
+                ${Array.from({length:25}, (_,i) => {
+                    const hazard = (d.hazards || []).includes(i);
+                    const safe = opened.has(i);
+                    return `<button class="mc ${safe?'safe':''} ${hazard?'bad':''}"
+                        ${!active || safe || hazard?'disabled':''}
+                        data-cell="${i}">
+                        ${safe?'💎':hazard?'💣':'⬜'}
+                    </button>`;
+                }).join('')}
+            </div>
+            <div class="res">Открыто: ${d.opened_count || 0} · x${d.multiplier || 1}</div>
+            ${active && d.opened_count>0 ?
+                '<button class="open" data-action="cashout">💰 Забрать выигрыш</button>' : ''}
+        `;
+    }
+
+    else if (game === 'tower') {
+        content = `
+            <div class="big">🏰 ${d.level}/${d.levels}</div>
+            <p class="note">Выбери безопасную ячейку следующего этажа.</p>
+            <div class="rowc">
+                ${Array.from({length:d.cells},(_,i) => {
+                    const trap = (d.traps || []).includes(i);
+                    return `<button class="chip ${trap?'':'on'}"
+                        ${!active?'disabled':''}
+                        data-tower-cell="${i}">
+                        ${active?'❓':trap?'💣':'💎'}
+                    </button>`;
+                }).join('')}
+            </div>
+            <div class="res">Множитель: x${d.multiplier}</div>
+            ${active && d.level>0 ?
+                '<button class="open" data-action="cashout">💰 Забрать выигрыш</button>' : ''}
+        `;
+    }
+
+    else if (game === 'rocket') {
+        content = `
+            <div class="sky">
+                <div class="rm">x${Number(d.multiplier || 1).toFixed(2)}</div>
+                <div style="font-size:90px" id="rocketIcon">🚀</div>
+            </div>
+            <div class="res">${active?'Ракета летит! Успей забрать выигрыш!':d.result?.message || 'Полёт завершён'}</div>
+            ${active?'<button class="open" data-action="cashout">💰 Забрать выигрыш</button>':''}
+        `;
+    }
+
+    else if (game === 'upgrade') {
+        content = `
+            <div class="big">⚡ x${d.multiplier}</div>
+            <p class="note">Уровень улучшения: ${d.level}</p>
+            ${active?`
+                <button class="open" data-action="upgrade">⬆️ Улучшить</button>
+                ${d.level>0?'<button class="open" data-action="cashout">💰 Забрать выигрыш</button>':''}
+            `:''}
+        `;
+    }
+
+    else if (game === 'plinko') {
+        content = `
+            <div class="pk">
+                <div style="font-size:32px;text-align:center">
+                    ${d.path?d.path.map(x=>x?'↘️':'↙️').join(' '):'🔻'}
+                </div>
+                <div class="big">${d.slot===undefined?'🔵':d.slot+1}</div>
+            </div>
+            <div class="res">${d.result?.message || 'Запусти шарик!'}</div>
+            ${active?'<button class="open" data-action="drop">🔻 Запустить шарик</button>':''}
+        `;
+    }
+
+    else if (game === 'dice') {
+        content = `
+            <div class="big">${d.result?.roll ?? '🎲'}</div>
+            <div class="res">Шанс: ${d.chance}% · ${d.direction==='under'?'Меньше':'Больше'}</div>
+            ${active?'<button class="open" data-action="roll">🎲 Бросить кубик</button>':''}
+        `;
+    }
+
+    else if (game === 'coin') {
+        content = `
+            <div class="coin3d"><div class="cin" id="coinAnimation">🪙</div></div>
+            <div class="res">${d.result?.side ? 'Выпало: '+d.result.side : 'Твой выбор: '+d.side}</div>
+            ${active?'<button class="open" data-action="flip">🪙 Подбросить монету</button>':''}
+        `;
+    }
+
+    else if (game === 'slots') {
+        content = `
+            <div class="reels">
+                ${['🎰','🎰','🎰'].map(x=>`<div class="reel">${d.result?.symbols?.[0] || x}</div>`).join('')}
+            </div>
+            <div class="res">${d.result?.message || 'Готов к вращению?'}</div>
+            ${active?'<button class="open" data-action="spin">🎰 Крутить барабаны</button>':''}
+        `;
+    }
+
+    const finished = !active;
+    $('#gv').innerHTML = `
+        <div class="top">
+            <div class="logo">
+                <button class="bal back" data-a="close">‹</button>
+                <div>
+                    <b style="font-size:22px">${gameTitle(game)}</b>
+                    <small>СТАВКА ${d.bet} ⭐</small>
+                </div>
+            </div>
+            <div class="bal">${S(d.balance)}</div>
+        </div>
+        <div class="gp">
+            ${content}
+            ${finished?`
+                <div class="res ${d.payout>=d.bet?'win':'lose'}">
+                    ${d.result?.message || 'Раунд завершён'}<br>
+                    Выплата: ${S(d.payout || 0)}
+                </div>
+                <button class="open" data-a="close">Вернуться к играм</button>
+            `:''}
+        </div>
+    `;
+}
+
 function openCase(k){cur={key:'case',case:k,requestId:null,options:{}};const c=CASES[k];$('#gv').innerHTML=`<div class="top"><div class="logo"><button class="bal back" data-a="close">‹</button><div><b style="font-size:22px">${c.t}</b><small>ОТКРЫТИЕ КЕЙСА</small></div></div><div class="bal">${bv()}</div></div><div class="gp"><div class="banner"><div><h2 class="f">${c.t}</h2><p>Серверный случайный приз</p></div>${I(k==='start'?'gift':k==='truth'?'gem':'skull')}</div><div class="res" id="res">Стоимость: ${c.price} ⭐</div><button class="open" id="play">Открыть за ${c.price} ⭐</button></div>`;$('#gv').classList.add('on')}
 async function play(){if(!cur)return;const button=$('#play');if(button.disabled)return;button.disabled=true;$('#res').textContent='Определяем результат на сервере…';try{const body={game:cur.key,bet:cur.key==='case'?CASES[cur.case].price:st.bet,options:cur.options,request_id:(cur.requestId||(cur.requestId=crypto.randomUUID().replaceAll('-','')))};if(cur.key==='case')body.case=cur.case;const d=await api('/api/play',body);st.bal=d.balance;cur.requestId=null;const detail=d.details||{};let title,sub;if(cur.key==='case'){title=`${detail.emoji||'🎁'} ${detail.name}`;sub=`Приз: ${S(d.payout)} · ставка: ${S(d.bet)}`}else{title=d.net>0?'ПОБЕДА!':d.net===0?'Возврат':'Не повезло';sub=`${detail.result||detail.symbols?.join(' ')||''} ${detail.multiplier?'· ×'+detail.multiplier:''} · Выплата ${S(d.payout)} · Итог ${d.net>0?'+':''}${S(d.net)}`};$('#res').innerHTML=`<b>${title}</b><br>${sub}<br><br>Баланс: ${S(d.balance)}`;$('#res').className='res '+(d.net>0?'win':'lose');if(d.net>0)boom(45);$('.bv').textContent=S(st.bal);button.textContent='Сыграть ещё';button.disabled=false}catch(e){$('#res').textContent=e.message;button.disabled=false;toast(e.message)}}
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.a==='close'){$('#gv').classList.remove('on');cur=null;return}if(t.dataset.tab){st.tab=t.dataset.tab;render();return}if(t.dataset.go){$('#games2')?.scrollIntoView({behavior:'smooth'});return}if(t.dataset.game){openGame(t.dataset.game);return}if(t.dataset.case){openCase(t.dataset.case);return}if(t.dataset.bet){if(cur){st.bet=Number(t.dataset.bet);$$('[data-bet]').forEach(x=>x.classList.toggle('on',x===t));$('#play').textContent='Играть · '+st.bet+' ⭐'}return}if(t.dataset.opt&&cur){const key=t.dataset.opt,val=['chance','mines'].includes(key)?Number(t.dataset.v):key==='multiplier'||key==='target'?Number(t.dataset.v):t.dataset.v;cur.options[key]=val;$$(`[data-opt="${key}"]`).forEach(x=>x.classList.toggle('on',x===t));return}if(t.id==='play'){play();return}if(t.id==='refresh'){refresh();return}if(t.id==='tobot'){try{tg.close()}catch(_){toast('Открой бота в Telegram')}return}});
+let gamePoll = null;
+let gamePollBusy = false;
+
+function stopGamePoll() {
+    if (gamePoll) {
+        clearInterval(gamePoll);
+        gamePoll = null;
+    }
+}
+
+function syncGamePoll(d) {
+    if (d.game === 'rocket' && d.status === 'active') {
+        if (!gamePoll) {
+            gamePoll = setInterval(async () => {
+                if (!cur?.sessionId || gamePollBusy) return;
+
+                gamePollBusy = true;
+                try {
+                    const data = await api(
+                        '/api/game/' + encodeURIComponent(cur.sessionId)
+                    );
+
+                    st.bal = data.balance;
+                    renderSession(data);
+
+                    if (data.status !== 'active') {
+                        stopGamePoll();
+                    }
+                } catch (e) {
+                    stopGamePoll();
+                    toast(e.message);
+                } finally {
+                    gamePollBusy = false;
+                }
+            }, 500);
+        }
+    } else {
+        stopGamePoll();
+    }
+}
+
+async function startInteractiveGame() {
+    if (!cur || cur.key === 'case') return;
+
+    const button = $('#play');
+    if (button) button.disabled = true;
+
+    try {
+        const data = await api('/api/game/start', {
+            game: cur.key,
+            bet: st.bet,
+            options: cur.options || {}
+        });
+
+        cur.sessionId = data.session_id;
+        st.bal = data.balance;
+
+        renderSession(data);
+        syncGamePoll(data);
+
+    } catch (e) {
+        if (button) button.disabled = false;
+        toast(e.message);
+    }
+}
+
+async function performGameAction(action, value) {
+    if (!cur?.sessionId) return;
+
+    const buttons = $$('#gv button');
+    buttons.forEach(b => b.disabled = true);
+
+    try {
+        const body = {
+            session_id: cur.sessionId,
+            action,
+            request_id: crypto.randomUUID().replaceAll('-', '')
+        };
+
+        if (value !== undefined) body.value = value;
+
+        const data = await api('/api/game/action', body);
+
+        st.bal = data.balance;
+        renderSession(data);
+        syncGamePoll(data);
+
+        if (data.status !== 'active') {
+            $('.bv') && ($('.bv').textContent = S(st.bal));
+        }
+
+    } catch (e) {
+        buttons.forEach(b => b.disabled = false);
+        toast(e.message);
+    }
+}
+
+document.addEventListener('click', async e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+
+    if (t.dataset.a === 'close') {
+        stopGamePoll();
+        $('#gv').classList.remove('on');
+        cur = null;
+        return;
+    }
+
+    if (t.dataset.tab) {
+        st.tab = t.dataset.tab;
+        render();
+        return;
+    }
+
+    if (t.dataset.go) {
+        $('#games2')?.scrollIntoView({behavior:'smooth'});
+        return;
+    }
+
+    if (t.dataset.game) {
+        openGame(t.dataset.game);
+        return;
+    }
+
+    if (t.dataset.case) {
+        openCase(t.dataset.case);
+        return;
+    }
+
+    if (t.dataset.bet) {
+        if (cur) {
+            st.bet = Number(t.dataset.bet);
+            $$('[data-bet]').forEach(x =>
+                x.classList.toggle('on', x === t)
+            );
+            const pb = $('#play');
+            if (pb) pb.textContent = 'Играть · ' + st.bet + ' ⭐';
+        }
+        return;
+    }
+
+    if (t.dataset.opt && cur) {
+        const key = t.dataset.opt;
+        const val = ['chance','mines'].includes(key)
+            ? Number(t.dataset.v)
+            : ['multiplier','target'].includes(key)
+                ? Number(t.dataset.v)
+                : t.dataset.v;
+
+        cur.options[key] = val;
+
+        $$(`[data-opt="${key}"]`).forEach(x =>
+            x.classList.toggle('on', x === t)
+        );
+        return;
+    }
+
+    if (t.dataset.cell !== undefined) {
+        await performGameAction('open', Number(t.dataset.cell));
+        return;
+    }
+
+    if (t.dataset.towerCell !== undefined) {
+        await performGameAction('choose', Number(t.dataset.towerCell));
+        return;
+    }
+
+    if (t.dataset.action) {
+        await performGameAction(t.dataset.action);
+        return;
+    }
+
+    if (t.id === 'play') {
+        if (cur?.key === 'case') {
+            play();
+        } else {
+            startInteractiveGame();
+        }
+        return;
+    }
+
+    if (t.id === 'refresh') {
+        refresh();
+        return;
+    }
+
+    if (t.id === 'tobot') {
+        try {
+            tg.close();
+        } catch (_) {
+            toast('Открой бота в Telegram');
+        }
+    }
+});
 $('#wb').onclick=()=>$('#win').classList.remove('on');
 $('#stars').innerHTML=Array.from({length:22},()=>`<i style="left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s"></i>`).join('');
 render();refresh();
