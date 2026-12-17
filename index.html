@@ -99,6 +99,16 @@ nav .ni{width:28px;height:28px}nav button.on{color:var(--txt);background:linear-
 .gp{max-width:520px;margin:0 auto}#gv .top{max-width:520px;margin:0 auto 14px}
 .bets,.rowc{display:flex;gap:8px;justify-content:center;align-items:center;margin:14px 0;flex-wrap:wrap}.rowc span{color:var(--dim)}
 .res{text-align:center;min-height:46px;font:700 16px Manrope;margin:8px 0;color:var(--acc2)}.res.win{color:#7dffb0;animation:pop .4s}.res.lose{color:#ff8c9c;animation:shake .4s}
+.case-loot{margin:18px 0 8px;padding:14px;border:1px solid var(--line);border-radius:20px;background:rgba(7,20,55,.72)}
+.case-loot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.case-loot-head h3{font:800 15px Unbounded}.case-loot-head span{font-size:12px;color:var(--dim)}
+.case-loot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.case-loot-item{min-width:0;display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:8px;align-items:center;padding:9px;border:1px solid rgba(110,170,255,.22);border-radius:13px;background:rgba(24,54,120,.34)}
+.case-loot-emoji{grid-row:span 3;font-size:25px;text-align:center}.case-loot-item b{font-size:11px;line-height:1.25;overflow-wrap:anywhere}.case-loot-item strong{font:700 12px Manrope;color:#ffe08a}.case-loot-item small{font-size:10px;color:var(--dim)}
+.case-loot-item.rare{border-color:rgba(255,201,60,.55);background:rgba(110,75,10,.18)}
+.case-loot-note{margin:10px 0 0;color:var(--dim);font-size:10.5px;line-height:1.4}
+@media(max-width:360px){.case-loot{padding:10px}.case-loot-grid{gap:6px}.case-loot-item{padding:7px;grid-template-columns:28px minmax(0,1fr)}.case-loot-emoji{font-size:21px}}
+
 @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .mgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .mc{aspect-ratio:1;border:1px solid var(--line);border-radius:16px;background:linear-gradient(160deg,#16418f,#0a1f55);padding:8px;cursor:pointer;transition:.2s}
@@ -121,12 +131,13 @@ nav .ni{width:28px;height:28px}nav button.on{color:var(--txt);background:linear-
 .reel.stop{animation:reelStop .45s cubic-bezier(.2,1.5,.4,1) both}
 @keyframes reelSpin{0%{transform:translateY(-5px) scaleY(.92);opacity:.65}50%{transform:translateY(5px) scaleY(1.08);opacity:1}100%{transform:translateY(-5px) scaleY(.92);opacity:.65}}
 @keyframes reelStop{0%{transform:scaleY(.65);filter:blur(5px)}70%{transform:scaleY(1.15)}100%{transform:scaleY(1);filter:none}}
-.coin3d .cin{display:grid;place-items:center;font-size:112px;line-height:1;filter:drop-shadow(0 12px 18px rgba(255,190,50,.35));}
-.coin3d .cin.flip{animation:coinFlip 1.15s cubic-bezier(.15,.75,.25,1) both}
-@keyframes coinFlip{0%{transform:rotateY(0) translateY(0) scale(1)}45%{transform:rotateY(900deg) translateY(-38px) scale(1.08)}100%{transform:rotateY(1800deg) translateY(0) scale(1)}}
-.banner.case-open .ico{animation:caseShake .18s ease-in-out 6,caseGlow 1.1s ease-in-out 1.1s;}
-@keyframes caseShake{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-9deg) scale(1.06)}75%{transform:rotate(9deg) scale(1.06)}}
-@keyframes caseGlow{50%{filter:drop-shadow(0 0 34px #ffd45a) brightness(1.7);transform:scale(1.2)}}
+.coin3d{width:150px;height:150px;margin:20px auto;perspective:900px;display:grid;place-items:center}
+.coin-rotor{width:126px;height:126px;position:relative;transform-style:preserve-3d;will-change:transform}
+.coin-face{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;backface-visibility:hidden;background:radial-gradient(circle at 32% 25%,#fff4b5,#ffc52e 48%,#a65a00 100%);border:5px solid #ffe9a0;box-shadow:inset 0 0 0 4px #c17b0b,0 10px 24px #0008}
+.coin-face svg{width:92px;height:92px;filter:drop-shadow(0 2px 2px #8a4b00)}
+.coin-face.back{transform:rotateY(180deg);background:radial-gradient(circle at 32% 25%,#e6f4ff,#68b5ff 48%,#174b9e 100%);border-color:#c5e6ff;box-shadow:inset 0 0 0 4px #2868b4,0 10px 24px #0008}
+.coin-face.back svg{filter:hue-rotate(135deg) drop-shadow(0 2px 2px #174b9e)}
+.banner.case-open .ico{filter:drop-shadow(0 0 22px #ffd45a)}
 .sky #rocketIcon{display:block;position:relative;transition:transform .45s ease;filter:drop-shadow(0 0 18px #7cc4ff)}
 .sky #rocketIcon.flying{animation:rocketFly 1.1s ease-in-out infinite alternate}
 @keyframes rocketFly{to{transform:translate(28px,-20px) rotate(12deg)}}
@@ -196,6 +207,15 @@ const GAMES=[
  ['dice','dice','Дайс','Выбери шанс и направление'],['coin','coin','Орёл и решка','Угадай сторону монеты'],['slots','slots','Слоты','Собери одинаковые символы']
 ];
 const CASES={start:{t:'Стартовый',price:40},truth:{t:'Серебряный',price:60},mystic:{t:'Мистический',price:75}};
+// Список наград синхронизирован с CASES в bot.py. Вес используется только для показа шанса;
+// сам приз по-прежнему выбирает сервер.
+const CASE_PRIZES={
+ start:[['🪙','5 очков',5,26],['🪙','10 очков',10,26],['🪙','20 очков',20,22],['🪙','40 очков',40,15],['🪙','100 очков',100,9],['🪙','200 очков',200,4.5],['🍰','Homemade Cake',504,.5],['🍭','Hypno Lollipop',480,.5],['🐍','Lunar Snake',475,.5],['💍','Bonded Ring',3642,.05]],
+ truth:[['🪙','10 очков',10,28],['🪙','20 очков',20,26],['🪙','50 очков',50,20],['🪙','100 очков',100,12],['🪙','250 очков',250,3.5],['🍪','Cookie Heart',544,.5],['🍷','Spiced Wine',504,.5],['🍬','Candy Cane',482,.5],['📜','Big Year',480,.5],['🧪','Restless Jar',570,.4],['💀','Electric Skull',2610,.08],['💍','Bonded Ring',3642,.05]],
+ mystic:[['🪙','10 очков',10,30],['🪙','20 очков',20,26],['🪙','50 очков',50,18],['🪙','100 очков',100,11],['🪙','250 очков',250,5],['🍄','Spy Agaric',648,.9],['🧙','Witch Hat',572,.9],['🫙','Hex Pot',528,.9],['🃏','Jester Hat',498,.9],['🎁','Snake Box',479,.9],['🔮','Crystal Ball',1322,.25],['💀','Electric Skull',2610,.12]]
+};
+const renderCasePrizes=k=>{const prizes=CASE_PRIZES[k]||[],total=prizes.reduce((sum,p)=>sum+p[3],0);return `<section class="case-loot"><div class="case-loot-head"><h3>Что может выпасть</h3><span>${prizes.length} наград</span></div><div class="case-loot-grid">${prizes.map(([emoji,name,value,weight])=>`<div class="case-loot-item ${value>=450?'rare':''}"><span class="case-loot-emoji">${emoji}</span><b>${name}</b><strong>${S(value)}</strong><small>Шанс ${(weight/total*100).toFixed(2).replace('.',',')}%</small></div>`).join('')}</div><p class="case-loot-note">Шансы указаны по весам выпадения. Победивший приз выбирается сервером случайно.</p></section>`};
+
 let st={bal:0,tab:'games',bet:10,cs:'start',opened:0,ready:false};
 let cur=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2300)}
@@ -358,7 +378,7 @@ function renderSession(d) {
 
     else if (game === 'coin') {
         content = `
-            <div class="coin3d"><div class="cin" id="coinAnimation">🪙</div></div>
+            <div class="coin3d"><div class="coin-rotor" id="coinAnimation"><div class="coin-face front">${ICO.coin}</div><div class="coin-face back">${ICO.coin}</div></div></div>
             <div class="res">${d.result?.side ? 'Выпало: '+(d.result.side==='heads'?'Орёл':'Решка') : 'Твой выбор: '+(d.side==='heads'?'Орёл':'Решка')}</div>
             ${active?'<button class="open" data-action="flip">🪙 Подбросить монету</button>':''}
         `;
@@ -399,8 +419,8 @@ function renderSession(d) {
     `;
 }
 
-function openCase(k){cur={key:'case',case:k,requestId:null,options:{}};const c=CASES[k];$('#gv').innerHTML=`<div class="top"><div class="logo"><button class="bal back" data-a="close">‹</button><div><b style="font-size:22px">${c.t}</b><small>ОТКРЫТИЕ КЕЙСА</small></div></div><div class="bal">${bv()}</div></div><div class="gp"><div class="banner"><div><h2 class="f">${c.t}</h2><p>Серверный случайный приз</p></div>${I(k==='start'?'gift':k==='truth'?'gem':'skull')}</div><div class="res" id="res">Стоимость: ${c.price} ⭐</div><button class="open" id="play">Открыть за ${c.price} ⭐</button></div>`;$('#gv').classList.add('on')}
-async function play(){if(!cur)return;const button=$('#play');if(button.disabled)return;button.disabled=true;if(cur.key==='case'){const banner=$('#gv .banner');banner?.classList.add('case-open');$('#res').textContent='✨ Кейс открывается…';await new Promise(resolve=>setTimeout(resolve,1250));}else{$('#res').textContent='Определяем результат на сервере…';}try{const body={game:cur.key,bet:cur.key==='case'?CASES[cur.case].price:st.bet,options:cur.options,request_id:(cur.requestId||(cur.requestId=crypto.randomUUID().replaceAll('-','')))};if(cur.key==='case')body.case=cur.case;const d=await api('/api/play',body);st.bal=d.balance;cur.requestId=null;const detail=d.details||{};let title,sub;if(cur.key==='case'){title=`${detail.emoji||'🎁'} ${detail.name}`;sub=`Приз: ${S(d.payout)} · ставка: ${S(d.bet)}`}else{title=d.net>0?'ПОБЕДА!':d.net===0?'Возврат':'Не повезло';sub=`${detail.result||detail.symbols?.join(' ')||''} ${detail.multiplier?'· ×'+detail.multiplier:''} · Выплата ${S(d.payout)} · Итог ${d.net>0?'+':''}${S(d.net)}`};$('#res').innerHTML=`<b>${title}</b><br>${sub}<br><br>Баланс: ${S(d.balance)}`;const won=cur.key==='case'?Number(d.payout)>Number(d.bet):Number(d.net)>0;$('#res').className='res '+(won?'win':'lose');if(won)boom(cur.key==='case'?65:45);$('.bv').textContent=S(st.bal);button.textContent=cur.key==='case'?'Открыть ещё':'Сыграть ещё';button.disabled=false}catch(e){$('#res').textContent=e.message;button.disabled=false;toast(e.message)}}
+function openCase(k){cur={key:'case',case:k,requestId:null,options:{}};const c=CASES[k];$('#gv').innerHTML=`<div class="top"><div class="logo"><button class="bal back" data-a="close">‹</button><div><b style="font-size:22px">${c.t}</b><small>ОТКРЫТИЕ КЕЙСА</small></div></div><div class="bal">${bv()}</div></div><div class="gp"><div class="banner"><div><h2 class="f">${c.t}</h2><p>Случайная награда из списка ниже</p></div>${I(k==='start'?'gift':k==='truth'?'gem':'skull')}</div><div class="res" id="res">Стоимость: ${c.price} ⭐</div><button class="open" id="play">Открыть за ${c.price} ⭐</button>${renderCasePrizes(k)}</div>`;$('#gv').classList.add('on')}
+async function play(){if(!cur)return;const button=$('#play');if(button.disabled)return;button.disabled=true;if(cur.key==='case'){const banner=$('#gv .banner');if(banner){const icon=banner.querySelector('.ico');if(icon){icon.getAnimations().forEach(a=>a.cancel());icon.animate([{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 0 #ffd45a)'},{transform:'rotate(-10deg) scale(1.12)',filter:'drop-shadow(0 0 24px #ffd45a)',offset:.25},{transform:'rotate(10deg) scale(1.12)',filter:'drop-shadow(0 0 30px #ffd45a)',offset:.5},{transform:'rotate(-6deg) scale(1.16)',filter:'drop-shadow(0 0 36px #ffd45a)',offset:.75},{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 12px #ffd45a)'}],{duration:1350,easing:'ease-in-out'});}}$('#res').textContent='✨ Кейс открывается…';await new Promise(resolve=>setTimeout(resolve,1400));}else{$('#res').textContent='Определяем результат на сервере…';}try{const body={game:cur.key,bet:cur.key==='case'?CASES[cur.case].price:st.bet,options:cur.options,request_id:(cur.requestId||(cur.requestId=crypto.randomUUID().replaceAll('-','')))};if(cur.key==='case')body.case=cur.case;const d=await api('/api/play',body);st.bal=d.balance;cur.requestId=null;const detail=d.details||{};let title,sub;if(cur.key==='case'){title=`🎉 ВЫПАЛО: ${detail.emoji||'🎁'} ${detail.name||'Награда'}`;sub=`Ценность приза: ${S(d.payout)} · стоимость кейса: ${S(d.bet)} · итог: ${d.net>0?'+':''}${S(d.net)}`}else{title=d.net>0?'ПОБЕДА!':d.net===0?'Возврат':'Не повезло';sub=`${detail.result||detail.symbols?.join(' ')||''} ${detail.multiplier?'· ×'+detail.multiplier:''} · Выплата ${S(d.payout)} · Итог ${d.net>0?'+':''}${S(d.net)}`};$('#res').innerHTML=`<b>${title}</b><br>${sub}<br><br>Баланс: ${S(d.balance)}`;const won=cur.key==='case'?Number(d.payout)>Number(d.bet):Number(d.net)>0;$('#res').className='res '+(won?'win':'lose');if(won)boom(cur.key==='case'?65:45);$('.bv').textContent=S(st.bal);button.textContent=cur.key==='case'?'Открыть ещё':'Сыграть ещё';button.disabled=false}catch(e){$('#res').textContent=e.message;button.disabled=false;toast(e.message)}}
 let gamePoll = null;
 let gamePollBusy = false;
 
@@ -473,10 +493,9 @@ async function animateGameAction(action) {
     if (action === 'flip') {
         const coin = $('#coinAnimation');
         if (coin) {
-            coin.classList.remove('flip');
-            void coin.offsetWidth;
-            coin.classList.add('flip');
-            await wait(850);
+            coin.getAnimations().forEach(a => a.cancel());
+            coin.animate([{transform:'rotateY(0deg) translateY(0) scale(1)'},{transform:'rotateY(900deg) translateY(-34px) scale(1.08)',offset:.45},{transform:'rotateY(1800deg) translateY(0) scale(1)'}],{duration:1250,easing:'cubic-bezier(.15,.75,.25,1)',fill:'forwards'});
+            await wait(1250);
         }
     } else if (action === 'spin') {
         const reels = $$('#gv .reel');
