@@ -195,7 +195,27 @@ nShop:sv('<path d="M10 20h44l-4 36H14z" fill="currentColor" opacity=".9"/><path 
 nUser:sv('<circle cx="32" cy="20" r="13" fill="currentColor"/><path d="M8 58q2-22 24-22t24 22z" fill="currentColor"/>')};
 const I=(k,c='ico')=>`<span class="${c}">${ICO[k]}</span>`;
 const STAR=ICO.star.replace('<svg','<svg class="star"');
-const S=n=>`${Math.round(n).toLocaleString('uk-UA').replace(/,/g,' ')} ${STAR}`;
+function numericBalance(value) {
+    // Telegram/API may return a number or a numeric string; reject objects,
+    // undefined, NaN and arbitrary text instead of rendering them as a balance.
+    if (typeof value === 'string' && !/^\d+(?:\.0+)?$/.test(value.trim())) return null;
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    const n = Number(value);
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+function setBalanceFromResponse(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw Error('Сервер вернул неверный формат баланса. Обновите приложение.');
+    }
+    const balance = numericBalance(data.balance);
+    if (balance === null) {
+        throw Error('Сервер не передал корректный числовой баланс. Баланс не изменён.');
+    }
+    st.bal = balance;
+    st.ready = true;
+    return balance;
+}
+const S=n=>{const value=numericBalance(n);return `${value===null?'—':value.toLocaleString('uk-UA')} ${STAR}`};
 const C=a=>a.map(([t,n,v,w])=>({t,n,v,w}));
 const coin=(v,w)=>['star',v+' зірок',v,w];
 // URL вашего Cloudflare Quick Tunnel. После запуска cloudflared вставьте сюда выданный https://edward-horn-actually-skin.trycloudflare.com
@@ -221,8 +241,21 @@ let cur=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2300)}
 function boom(n=34){const f=$('#fx'),cs=['#3d8bff','#7cc4ff','#ffc93c','#fff'];for(let i=0;i<n;i++){const d=document.createElement('i');d.className='cf';d.style.cssText=`--x:${(Math.random()-.5)*380}px;--y:${(Math.random()-.7)*420}px;--r:${Math.random()*720}deg;background:${cs[i%4]}`;f.appendChild(d);setTimeout(()=>d.remove(),1400)}}
 function headers(){return {'X-Telegram-Init-Data':tg?.initData||'','ngrok-skip-browser-warning':'true'}}
-async function api(path,body){if(!tg?.initData)throw Error('Открой казино кнопкой в Telegram, чтобы подтвердить аккаунт.');if(API_BASE.includes('YOUR-CLOUDFLARE'))throw Error('Сначала укажи адрес Cloudflare Tunnel в index.html.');const r=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{...headers(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json().catch(()=>({error:'Сервер вернул некорректный ответ'}));if(!r.ok)throw Error(d.error||'Ошибка сервера');return d}
-async function refresh(){try{const d=await api('/api/me');st.bal=d.balance;st.ready=true;render()}catch(e){st.ready=false;render();toast(e.message)}}
+async function api(path,body){
+    if(!tg?.initData) throw Error('Откройте приложение кнопкой в Telegram, чтобы подтвердить аккаунт.');
+    if(API_BASE.includes('YOUR-CLOUDFLARE')) throw Error('Сначала укажите адрес API-сервера в index.html.');
+    const r=await fetch(API_BASE+path,{method:body?'POST':'GET',headers:{...headers(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+    const contentType=r.headers.get('content-type')||'';
+    if(!contentType.includes('application/json')) throw Error('API вернул не JSON. Проверьте адрес сервера и туннель.');
+    const d=await r.json().catch(()=>null);
+    if(!d || typeof d!=='object' || Array.isArray(d)) throw Error('Сервер вернул некорректный ответ.');
+    if(!r.ok) throw Error(typeof d.error==='string'?d.error:'Ошибка сервера');
+    return d;
+}
+async function refresh(){
+    try{const d=await api('/api/me');setBalanceFromResponse(d);render()}
+    catch(e){st.ready=false;render();toast(e.message)}
+}
 function bv(){return `<span class="bv">${st.ready?S(st.bal):'...'}</span>`}
 function hdr(){return `<div class="top"><div class="logo"><i>A</i><div><b>ARCADE</b><small>GAMES</small></div></div><div class="bal">${bv()}</div></div>`}
 function games(){return hdr()+`<div class="hero"><div class="sun"></div><h1 class="f">ARCADE</h1><span class="tag">GAMES</span><p>Играй на основном балансе Telegram Stars</p><button class="cta" data-go="1">Выбрать игру <span>➜</span></button></div><div class="sec" id="games2"><h2>Игры</h2><span>${GAMES.length} игр · ставки в ⭐</span></div><div class="grid">${GAMES.map((g,i)=>`<button class="g ${i===0?'wide':''}" style="--i:${i}" data-game="${g[0]}"><span class="pl">▶</span>${i===0?`<div><h3>${g[2]}</h3><p>${g[3]}</p><span class="chip">от 10 ⭐</span></div>${I(g[1])}`:`${I(g[1])}<h3>${g[2]}</h3><p>${g[3]}</p><span class="chip">от 10 ⭐</span>`}</button>`).join('')}</div><div class="sec"><h2>Кейсы</h2><span>3 кейса</span></div><div class="grid">${Object.entries(CASES).map(([k,c])=>`<button class="g" data-case="${k}">${I(k==='start'?'gift':k==='truth'?'gem':'skull')}<h3>${c.t}</h3><p>Открытие за ${c.price} ⭐</p></button>`).join('')}</div>`}
@@ -420,7 +453,7 @@ function renderSession(d) {
 }
 
 function openCase(k){cur={key:'case',case:k,requestId:null,options:{}};const c=CASES[k];$('#gv').innerHTML=`<div class="top"><div class="logo"><button class="bal back" data-a="close">‹</button><div><b style="font-size:22px">${c.t}</b><small>ОТКРЫТИЕ КЕЙСА</small></div></div><div class="bal">${bv()}</div></div><div class="gp"><div class="banner"><div><h2 class="f">${c.t}</h2><p>Случайная награда из списка ниже</p></div>${I(k==='start'?'gift':k==='truth'?'gem':'skull')}</div><div class="res" id="res">Стоимость: ${c.price} ⭐</div><button class="open" id="play">Открыть за ${c.price} ⭐</button>${renderCasePrizes(k)}</div>`;$('#gv').classList.add('on')}
-async function play(){if(!cur)return;const button=$('#play');if(button.disabled)return;button.disabled=true;if(cur.key==='case'){const banner=$('#gv .banner');if(banner){const icon=banner.querySelector('.ico');if(icon){icon.getAnimations().forEach(a=>a.cancel());icon.animate([{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 0 #ffd45a)'},{transform:'rotate(-10deg) scale(1.12)',filter:'drop-shadow(0 0 24px #ffd45a)',offset:.25},{transform:'rotate(10deg) scale(1.12)',filter:'drop-shadow(0 0 30px #ffd45a)',offset:.5},{transform:'rotate(-6deg) scale(1.16)',filter:'drop-shadow(0 0 36px #ffd45a)',offset:.75},{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 12px #ffd45a)'}],{duration:1350,easing:'ease-in-out'});}}$('#res').textContent='✨ Кейс открывается…';await new Promise(resolve=>setTimeout(resolve,1400));}else{$('#res').textContent='Определяем результат на сервере…';}try{const body={game:cur.key,bet:cur.key==='case'?CASES[cur.case].price:st.bet,options:cur.options,request_id:(cur.requestId||(cur.requestId=crypto.randomUUID().replaceAll('-','')))};if(cur.key==='case')body.case=cur.case;const d=await api('/api/play',body);st.bal=d.balance;cur.requestId=null;const detail=d.details||{};let title,sub;if(cur.key==='case'){title=`🎉 ВЫПАЛО: ${detail.emoji||'🎁'} ${detail.name||'Награда'}`;sub=`Ценность приза: ${S(d.payout)} · стоимость кейса: ${S(d.bet)} · итог: ${d.net>0?'+':''}${S(d.net)}`}else{title=d.net>0?'ПОБЕДА!':d.net===0?'Возврат':'Не повезло';sub=`${detail.result||detail.symbols?.join(' ')||''} ${detail.multiplier?'· ×'+detail.multiplier:''} · Выплата ${S(d.payout)} · Итог ${d.net>0?'+':''}${S(d.net)}`};$('#res').innerHTML=`<b>${title}</b><br>${sub}<br><br>Баланс: ${S(d.balance)}`;const won=cur.key==='case'?Number(d.payout)>Number(d.bet):Number(d.net)>0;$('#res').className='res '+(won?'win':'lose');if(won)boom(cur.key==='case'?65:45);$('.bv').textContent=S(st.bal);button.textContent=cur.key==='case'?'Открыть ещё':'Сыграть ещё';button.disabled=false}catch(e){$('#res').textContent=e.message;button.disabled=false;toast(e.message)}}
+async function play(){if(!cur)return;const button=$('#play');if(button.disabled)return;button.disabled=true;if(cur.key==='case'){const banner=$('#gv .banner');if(banner){const icon=banner.querySelector('.ico');if(icon){icon.getAnimations().forEach(a=>a.cancel());icon.animate([{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 0 #ffd45a)'},{transform:'rotate(-10deg) scale(1.12)',filter:'drop-shadow(0 0 24px #ffd45a)',offset:.25},{transform:'rotate(10deg) scale(1.12)',filter:'drop-shadow(0 0 30px #ffd45a)',offset:.5},{transform:'rotate(-6deg) scale(1.16)',filter:'drop-shadow(0 0 36px #ffd45a)',offset:.75},{transform:'rotate(0) scale(1)',filter:'drop-shadow(0 0 12px #ffd45a)'}],{duration:1350,easing:'ease-in-out'});}}$('#res').textContent='✨ Кейс открывается…';await new Promise(resolve=>setTimeout(resolve,1400));}else{$('#res').textContent='Определяем результат на сервере…';}try{const body={game:cur.key,bet:cur.key==='case'?CASES[cur.case].price:st.bet,options:cur.options,request_id:(cur.requestId||(cur.requestId=crypto.randomUUID().replaceAll('-','')))};if(cur.key==='case')body.case=cur.case;const d=await api('/api/play',body);setBalanceFromResponse(d);cur.requestId=null;const detail=d.details||{};let title,sub;if(cur.key==='case'){title=`🎉 ВЫПАЛО: ${detail.emoji||'🎁'} ${detail.name||'Награда'}`;sub=`Ценность приза: ${S(d.payout)} · стоимость кейса: ${S(d.bet)} · итог: ${d.net>0?'+':''}${S(d.net)}`}else{title=d.net>0?'ПОБЕДА!':d.net===0?'Возврат':'Не повезло';sub=`${detail.result||detail.symbols?.join(' ')||''} ${detail.multiplier?'· ×'+detail.multiplier:''} · Выплата ${S(d.payout)} · Итог ${d.net>0?'+':''}${S(d.net)}`};$('#res').innerHTML=`<b>${title}</b><br>${sub}<br><br>Баланс: ${S(d.balance)}`;const won=cur.key==='case'?Number(d.payout)>Number(d.bet):Number(d.net)>0;$('#res').className='res '+(won?'win':'lose');if(won)boom(cur.key==='case'?65:45);$('.bv').textContent=S(st.bal);button.textContent=cur.key==='case'?'Открыть ещё':'Сыграть ещё';button.disabled=false}catch(e){$('#res').textContent=e.message;button.disabled=false;toast(e.message)}}
 let gamePoll = null;
 let gamePollBusy = false;
 
@@ -443,7 +476,7 @@ function syncGamePoll(d) {
                         '/api/game/' + encodeURIComponent(cur.sessionId)
                     );
 
-                    st.bal = data.balance;
+                    setBalanceFromResponse(data);
                     renderSession(data);
 
                     if (data.status !== 'active') {
@@ -476,7 +509,7 @@ async function startInteractiveGame() {
         });
 
         cur.sessionId = data.session_id;
-        st.bal = data.balance;
+        setBalanceFromResponse(data);
 
         renderSession(data);
         syncGamePoll(data);
@@ -536,7 +569,7 @@ async function performGameAction(action, value) {
 
         const data = await api('/api/game/action', body);
 
-        st.bal = data.balance;
+        setBalanceFromResponse(data);
         renderSession(data);
         syncGamePoll(data);
 
