@@ -25,6 +25,11 @@ button,input{font:700 15px system-ui,sans-serif;border-radius:14px;border:1px so
 button.on{background:var(--acc)}button:disabled{opacity:.5}input{width:100%;margin-bottom:10px}
 .card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:14px;margin-bottom:10px}
 a{color:var(--acc2)}small{color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gift{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 6px}
+.gift img,.gift i{width:80%;aspect-ratio:1;object-fit:contain;font:normal 48px/1.6 system-ui;text-align:center}
+.gift span{border-radius:20px;padding:4px 12px;background:rgba(255,190,40,.16);color:#ffc93c}
+.gift em{position:absolute;top:10px;right:-30px;width:110px;transform:rotate(45deg);background:var(--acc);font:700 10px system-ui;text-align:center;padding:2px}
 </style>
 </head>
 <body>
@@ -32,7 +37,7 @@ a{color:var(--acc2)}small{color:var(--dim)}
 <script>
 const API_BASE='https://blurb-grandpa-moneywise.ngrok-free.dev';
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
-let data=null,pick=null,tab='gifts',busy=false,error='';
+let images={},data=null,pick=null,tab='gifts',busy=false,error='';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const STATUS={pending:'ждёт проверки',active:'в продаже',sold:'передаётся'};
@@ -72,8 +77,9 @@ function render(){
       const p=lots.find(l=>l.id===pick);
       body=`<button id="random" style="width:100%;margin-bottom:10px">🎲 Выбери за меня</button>${p?card(p)+'<hr>':''}`+body;
     }
-    if(tab==='gifts')body=data.gifts.map(g=>`<div class="card row"><div><span style="font-size:32px">${esc(g.emoji)}</span>
-      <b>${g.price} ⭐</b> <small>${g.left?'осталось '+g.left:''}</small></div><button class="on" data-gift="${esc(g.id)}">Купить</button></div>`).join('')||'<div class="card">Подарки не загрузились</div>';
+    if(tab==='gifts')body=data.gifts.length?`<div class="grid">${data.gifts.map(g=>`<button class="gift" data-gift="${esc(g.id)}">
+      ${images[g.id]?`<img src="${images[g.id]}" alt="${esc(g.emoji)}">`:`<i>${esc(g.emoji)}</i>`}<span>⭐ ${g.price}</span>${g.left?'<em>лимит</em>':''}</button>`).join('')}</div>`
+      :'<div class="card">Подарки не загрузились</div>';
   }
   $('#app').innerHTML=`<div class="top"><h1>Рынок подарков</h1><b>${data?data.balance:'…'} ⭐</b></div>
     <nav>${[['gifts','Подарки'],['market','NFT'],['sell','Продать'],['my','Мои']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</nav>${body}`;
@@ -96,7 +102,11 @@ document.addEventListener('click',async e=>{
     if(await run({action:'sell',link:$('#link').value.trim(),price:Number($('#price').value)})){
       $('#link')&&($('#link').value='');tab='my';render()}}
 });
-render();run();
+async function loadImages(){
+  try{const r=await fetch(API_BASE+'/api/gift_images',{headers:{'X-Telegram-Init-Data':tg.initData,'ngrok-skip-browser-warning':'true'}});
+    if(r.ok){images=await r.json();render()}}catch(e){}
+}
+render();run().then(()=>{if(data)loadImages()});
 </script>
 </body>
 </html>
