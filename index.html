@@ -32,7 +32,7 @@ a{color:var(--acc2)}small{color:var(--dim)}
 <script>
 const API_BASE='https://blurb-grandpa-moneywise.ngrok-free.dev';
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
-let data=null,tab='market',busy=false,error='';
+let data=null,pick=null,tab='gifts',busy=false,error='';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const STATUS={pending:'ждёт проверки',active:'в продаже',sold:'передаётся'};
@@ -68,9 +68,15 @@ function render(){
       <input id="price" type="number" inputmode="numeric" placeholder="Цена в ⭐"><button class="on" id="sell">Выставить</button>
       <p><small>После этого передайте подарок администратору. Комиссия с продажи: ${data.fee}%.</small></p></div>`
       :lots.map(card).join('')||'<div class="card">Пока пусто</div>');
+    if(tab==='market'&&lots.length){
+      const p=lots.find(l=>l.id===pick);
+      body=`<button id="random" style="width:100%;margin-bottom:10px">🎲 Выбери за меня</button>${p?card(p)+'<hr>':''}`+body;
+    }
+    if(tab==='gifts')body=data.gifts.map(g=>`<div class="card row"><div><span style="font-size:32px">${esc(g.emoji)}</span>
+      <b>${g.price} ⭐</b> <small>${g.left?'осталось '+g.left:''}</small></div><button class="on" data-gift="${esc(g.id)}">Купить</button></div>`).join('')||'<div class="card">Подарки не загрузились</div>';
   }
   $('#app').innerHTML=`<div class="top"><h1>Рынок подарков</h1><b>${data?data.balance:'…'} ⭐</b></div>
-    <nav>${[['market','Купить'],['sell','Продать'],['my','Мои']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</nav>${body}`;
+    <nav>${[['gifts','Подарки'],['market','NFT'],['sell','Продать'],['my','Мои']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</nav>${body}`;
   if($('#link')){$('#link').value=draft.link;$('#price').value=draft.price}
   if(busy)document.querySelectorAll('#app button').forEach(b=>b.disabled=true);
 }
@@ -81,6 +87,10 @@ document.addEventListener('click',async e=>{
   else if(d.tab){tab=d.tab;render();run()}
   else if(d.buy){const l=data.lots.find(x=>x.id==d.buy);
     if(await ask(`Купить ${l.title} за ${l.price} ⭐?`)&&await run({action:'buy',id:l.id})){tab='my';render()}}
+  else if(t.id==='random'){const l=data.lots.filter(x=>x.status==='active'&&!x.mine);
+    pick=l[Math.floor(Math.random()*l.length)]?.id;render()}
+  else if(d.gift){const g=data.gifts.find(x=>x.id===d.gift);
+    if(await ask(`Отправить себе ${g.emoji} за ${g.price} ⭐?`)&&await run({action:'gift',id:g.id}))tg.showAlert('Подарок отправлен ✅')}
   else if(d.cancel){if(await ask('Снять лот с продажи?'))run({action:'cancel',id:+d.cancel})}
   else if(t.id==='sell'){
     if(await run({action:'sell',link:$('#link').value.trim(),price:Number($('#price').value)})){
